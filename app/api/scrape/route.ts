@@ -71,6 +71,26 @@ function extractAppStoreId(input: string): number | null {
   return null;
 }
 
+function extractAppStoreCountry(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  try {
+    const url = new URL(trimmed);
+    if (url.hostname.includes("apps.apple.com") || url.hostname.includes("itunes.apple.com")) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length > 0 && parts[0] !== 'app' && parts[0] !== 'developer') {
+        if (/^[a-zA-Z]{2}$/.test(parts[0])) {
+          return parts[0].toLowerCase();
+        }
+      }
+    }
+  } catch (e) {
+    // Not a valid URL
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   try {
     const { url } = await request.json();
@@ -96,7 +116,13 @@ export async function POST(request: Request) {
         );
       }
 
-      const app = await scraper.app({ id: iosId });
+      const options: any = { id: iosId };
+      const country = extractAppStoreCountry(url);
+      if (country) {
+        options.country = country;
+      }
+
+      const app = await scraper.app(options);
 
       return NextResponse.json({
         title: app.title,
